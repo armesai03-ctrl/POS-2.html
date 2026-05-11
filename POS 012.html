@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+
+<html lang="lo">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
+        rel="stylesheet" />
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1a227f",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#121320",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+    <title>POS Sales Interface</title>
+    </style>
+   <style>
+    #receipt-print {
+        display: block; /* ປ່ຽນເປັນ block ເວລາພິມ */
+        width: 46mm;    /* ປັບໃຫ້ແຄບກວ່າ 48mm ໜ້ອຍໜຶ່ງເພື່ອຄວາມຊັບເຈນ */
+        padding: 2mm;
+        background: white;
+        color: black;
+        font-family: 'Phetsarath OT', sans-serif;
+        line-height: 1.2;
+    }
+
+    /* ຈັດການແຖວ ວັນທີ ແລະ ເວລາ ໃຫ້ຢູ່ແຖວດຽວກັນເພື່ອປະຢັດເນື້ອທີ່ ແລະ ບໍ່ລົງແຖວ */
+    .datetime-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 1px;
+        margin: 2px 0;
+    }
+
+    /* ຈັດການຕາຕະລາງໃຫ້ແນ່ນອນ */
+    .receipt-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 5px;
+    }
+
+    .receipt-table th, .receipt-table td {
+        font-size: 11px;
+        padding: 3px 0;
+        vertical-align: top;
+    }
+
+    /* ກຳນົດຄວາມກວ້າງ Column ເພື່ອບໍ່ໃຫ້ໂຕໜັງສືຍູ້ກັນຈົນລົງແຖວ */
+    .col-item { width: 45%; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .col-qty  { width: 20%; text-align: center; }
+    .col-price { width: 35%; text-align: right; }
+
+    .line {
+        border-top: 1px solid #000;
+        margin: 4px 0;
+    }
+
+    .total-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: bold;
+        font-size: 14px;
+        margin-top: 5px;
+    }
+
+    .text-center { text-align: center; }
+    .bold { font-weight: bold; }
+</style>
+<div id="receipt-print" " style="display: none; width: 80mm; padding: 10px; background: white; color: black; font-family: 'Phetsarath OT', sans-serif;">
+   
+<!-- ຕົວຢ່າງໂຄງສ້າງ HTML ທີ່ຄວນໃຊ້ -->
+    <div class="text-center">
+        <div class="bold header-title">ຊື່ຮ້ານແອັດຄະລະບ່າວ</div>
+        <div>ໂທ: 020 93110231</div>
+        <div>ໃບບິນຮັບເງິນ</div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px;">
+        <div style="text-align: right; font-size: 14px;">
+              <p><strong>ວັນທີ:</strong> <span id="print-date"></span></p>
+               <p><strong>ເວລາ:</strong> <span id="print-time"></span></p>
+        </div>
+    </div>
+
+    <hr style="border: 1px solid #000; margin:5px 0;">
+
+    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+        <thead>
+            <tr style="border-bottom: 1px solid #000;">
+                <th align="left" style="padding: 5px 0;">ລາຍການອາຫານ</th>
+                <th align="center" style="width: 50px;">ຈຳນວນ</th>
+                <th align="right" style="width: 80px;">ລາຄາ</th>
+            </tr>
+        </thead>
+       <tbody id="print-items-list"></tbody>
+    </table>
+
+    <hr style="border: 1px solid #000; margin: 5px 0;">
+
+    <div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-top: 5px;">
+        <span>ລວມເງິນທັງໝົດ:</span>
+        <span><span id="print-total-price">0</span> ກີບ</span>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; font-size: 12px;">ຂອບໃຈທີ່ໃຊ້ບໍລິການ</div>
+</div>
+
+</style>
+</head>
+
+<body class="bg-background-light">
+    <div id="product-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4 p-4">
+
+        <body
+            class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
+            <!-- Top Navigation Bar -->
+            <nav
+                class="sticky top-0 z-50 bg-white dark:bg-slate-900 border-b border-primary/10 px-4 py-3 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-primary text-white p-2 rounded-lg flex items-center justify-center">
+                        <span class="material-symbols-outlined">point_of_sale</span>
+                    </div>
+                    <h1 class="text-xl font-bold text-primary dark:text-white hidden sm:block">POS Sales</h1>
+                </div>
+                <div class="flex-1 max-w-xl">
+                    <div class="relative group">
+                        <div
+                            class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-primary/50 group-focus-within:text-primary">
+                            <span class="material-symbols-outlined text-[20px]">search</span>
+                        </div>
+                        <input
+                            class="block w-full pl-10 pr-3 py-2 border-none bg-primary/5 dark:bg-primary/10 rounded-xl focus:ring-2 focus:ring-primary/20 text-sm placeholder:text-primary/40"
+                            placeholder="ຄົ້ນຫາ" type="text" />
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button class="p-2 text-primary/70 hover:bg-primary/10 rounded-full transition-colors">
+
+                        <span class="material-symbols-outlined">notifications</span>
+                    </button>
+                    <button class="p-2 text-primary/70 hover:bg-primary/10 rounded-full transition-colors">
+                        <span class="material-symbols-outlined">account_circle</span>
+                    </button>
+                </div>
+            </nav>
+            <!-- Category Filters -->
+            <div class="bg-white dark:bg-slate-900 shadow-sm border-b border-primary/5 py-3 overflow-x-auto">
+                <div class="flex px-4 gap-3 no-scrollbar">
+                    <button
+                        class="flex items-center gap-2 px-4 py-1.5 bg-primary text-white rounded-full text-sm font-medium whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">apps</span>
+                        ທັງໝົດ
+                    </button>
+                    <button
+                        class="flex items-center gap-2 px-4 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-full text-sm font-medium whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">local_cafe</span>
+                        ເຄື່ອງດື່ມ
+                    </button>
+                    <button
+                        class="flex items-center gap-2 px-4 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-full text-sm font-medium whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">restaurant</span>
+                        ອາຫານ
+                    </button>
+                    <button
+                        class="flex items-center gap-2 px-4 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-full text-sm font-medium whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">cake</span>
+                        ເຂົ້າໜົມ
+                    </button>
+                    <button
+                        class="flex items-center gap-2 px-4 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-full text-sm font-medium whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">nutrition</span>
+                        ໝາກໄມ້
+                    </button>
+                    <button
+                        class="flex items-center gap-2 px-4 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-full text-sm font-medium whitespace-nowrap">
+                        <span class="material-symbols-outlined text-[18px]">icecream</span>
+                        ຂອງຫວານ
+                    </button>
+                </div>
+            </div>
+            <!-- Product Grid 1 -->
+            <main class="flex-1 p-4 pb-32">
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    <!-- Product Card 2  -->
+                    <div
+                        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+                        <div class="aspect-square bg-cover bg-center" data-alt="Fresh hot black coffee in white cup"
+                            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCyRNHqQF7Tu7kNwktY1R3uoDo7skZGxlR9DOc7aDfuKDeNQfiqveVL22KDmjWRW9mBLNzqZn4ZJfMV1FXdwDJhXmsiG0X1ToSkQGe7nZXdY6V67hyXwe1fgFSzxrAZUj7oUYPEF4zeFLREtWEVL0d795kLhG4fHbu243Iqx799WmyeHsUfKZGtXijMo3ajXPvn_xO_ksHgo0JQCBtESF4At7k3lDd4xWqes6hfEXRghy30tVLGnXWKTKKHs0KjfYqktskqIWrO57vm')">
+                        </div>
+                        <div class="p-3">
+          <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ກາເຟເຢັນ (Iced Coffee)
+         </h3>
+           <p class="text-primary font-bold mt-1">15,000 ກີບ</p>
+
+            <button onclick="addToCart('Iced Coffee', 15000)"class="cursor-pointer size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all">
+               <span class="material-symbols-outlined text-[20px]">add</span>
+        </div>
+    </div>
+    </div>
+    </div>
+    <!-- Product Card 3 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Premium matcha green tea latte with foam"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDUDkOa7ef_duUVZnfWagwm0HBPrD3cTkqbGkVXDzMTXCnkcDfXVhF4hcU5CYhYPE7Tn1Lb2fBnEV4wBUAwuBEHmchLC2FnTyk_d6SUfq2drUPArLdU9721cBN1h-33VpTMKsMmri7QWqKjttBPz4Z0wm3rFA5gTDHkym11QeEgiTI_QM2Frpdn_Zn5Fz0h6e8FpZ0doP77kLwgRX_4mCc-8ZcCJ-zYTKID5Dw0oXmEEdeu0oiYkieRfjnrtrtKkV5uqTJw1_3CFrZk')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ຊາຂຽວ (Green Tea)</h3>
+            <p class="text-primary font-bold mt-1">12,000 ກີບ</p>
+
+            <button onclick="addToCart('Green Tea', 12000)"
+                class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+        </div>
+    </div>
+    </div>
+    </div>
+    <!-- Product Card 4 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Classic fried rice with vegetables and egg"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAaIpTMFA3HHDAtyrU5lMIuAuT13I5ZfkSHb5GWmpcI8RvkiKSbokTCooZB7vNQJxxxjM9SS8cKRTmJLRP-dWkuoGlIe9OF1h4PFFQEkS49ysqag-9HgULdb58DkEzkTO1UgX-ZVg2hTRcVmLd7RfDyq8YOE4RGwYalpzQTBvHHuiGReMX220DkdcXP3YowobzatZqKWItSiqltuA1iOB1_QGZuvEwCDH1DW0znrb1x8Nw1k4rlt38xvA6IwlsHOALrKcLgITcr7oJJ')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ເຂົ້າຜັດ (Fried Rice)</h3>
+            <p class="text-primary font-bold mt-1">25,000 ກີບ</p>
+            <div class="mt-2 flex justify-end">
+                <button onclick="addToCart('Fried Rice', 25000)"
+                    class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">add</span>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Product Card 5 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Juicy cheeseburger with fresh lettuce and tomato"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDu1UNfshgnqKi94AhiRASBoMqQmMqouiaB-Ov-6ejzulczBwUImtH8e_0tJ6eK6qWIOyG4uNulFQQ1n2EXbMYcmb-dr5CO6rmkH14eknQvTtofa63dLhu6q4xcYFvQDI4yI4_oUXHI-wM7_TgdUzuitD4lFCUmNfzONIT6K6FWmjRl38RHBZjRDq72xj6kxvxLQvjHZ7OZUJUyxq498X9pQA4ZVbUrcorGzRz4KGNG2sbru4aHHFLbpXMBqtJPyaYcrfwqxNAya3S2')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ເບີເກີ (Beef Burger)</h3>
+            <p class="text-primary font-bold mt-1">35,000 ກີບ</p>
+            <div class="mt-2 flex justify-end">
+                <button onclick="addToCart('Beef Burger', 35000)"
+                    class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">add</span>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Product Card 6 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Healthy fresh garden salad bowl"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDiFzNVFe_q4GYUS_d-Q3ePOJcQJ25ZNcg4XzdCq7wVAIba3WD6CQvSZ0h_N8tRr7yY3cWieKLl8Hstw_zQh19ye-UKJ1GidpKroc9PvBJwudx4v5_INCxFjfzuLE3y9tm-chfO_C702j7zFevgrlxBbJFhDpPuxfkZoTuvG1hku1BI5SPWYIKJIs1Xnt8-Hnh1F6T07UMvdRYDuKUUL7iHsQW9K9rYwXawvVeElr0r8aR6N4IeSsYWxlMKsZqoGkZPpCyn6giEooa6')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ສະລັດ (Fresh Salad)</h3>
+            <p class="text-primary font-bold mt-1">20,000 ກີບ</p>
+            <div class="mt-2 flex justify-end">
+                <button onclick="addToCart('Fresh Salad', 20000)" click="addToCart('Iced Coffee',20000)"
+                    class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">add</span>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Product Card 7 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Freshly squeezed orange juice in glass"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDa7WzgSjiSiLzCJnz0dy_IIA6c9vxEy7xyvxOTuU5ZEk2d4njq1w2vL2WtfobzHbENgRydEO7q2wzI4e3BT3O8pCJL-fwLqfPoLcz8kZYp51hST-TcIhSeudLWghN2em7tN9tB8JpsC0wF---5Mnn01nFpx77B7MBBJ6Xs6Dz0DYJMNuBvaBbhesTfdZUdaoeQYZGSGy7aRT2t_yvPdexq3DOSRUBhXfxDYm5iUaDr4JD17j7kjoYmqIRju4qxyui4pPbVRPN-71rr')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ນ້ຳສົ້ມ (Orange Juice)</h3>
+            <p class="text-primary font-bold mt-1">10,000 ກີບ</p>
+            <div class="mt-2 flex justify-end">
+                <button onclick="addToCart('Orange Juice', 10000)"
+                    class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">add</span>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Product Card 8 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Delicious strawberry fruit smoothie"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBCLYeQIXjSETda4T_WSUYbbl6tkCPTTE9e-6aGy4IoHLFWczkp0DocZVmqXKyyVRdEl2axHkaUagotdkNrroONGTQvDI3LKwAOiPVnHM9iPQCXkCsnqkNtfr6_ltMdRZ5pDhseTfg8N_VNopvqyoR4cVW4Q3hqweAjg1r7L9pO5F8K6e_UD2_FC_YcvjLRCXBQR3iaSpNvkNj9maN2rABhKN8MpjvindACu-96mvL61KuWCq5wFTbe5JcuiXR-LGAFtBXaS2DYmH7-')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ສະມູດຕີ້ (Strawberry Smoothie)</h3>
+            <p class="text-primary font-bold mt-1">18,000 ກີບ</p>
+            <div class="mt-2 flex justify-end">
+                <button onclick="addToCart('Strawberry Smoothie', 18000)"
+                    class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">add</span>
+            </div>
+        </div>
+    </div>
+    </div>
+    <!-- Product Card 9 -->
+    <div
+        class="bg-white dark:bg-slate-800 rounded-xl overflow-hidden border border-primary/5 hover:border-primary/20 transition-all shadow-sm group cursor-pointer">
+        <div class="aspect-square bg-cover bg-center" data-alt="Colorful assorted chocolate cupcakes"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAfCA581AHiBgnefej8nfK-4Y3jy-2m7xr4wbYXI8lNrWXgr23GngQtqXEIeHaWG_bIK3ooIr7FqHqjTpJMnmkhw5Fjt0a-al8BsmDTIhB-cVkq0FYSVq93RkNMfMbNm5cm7ld4TnG4y7pYAg0D3LeZ7NpqKvCR9yGd6PYXoyzxkXqz-KWZnBx3eQKMZ3WYReaAvnnLIp6NlNqiVtZbJr-Hzx3XVUo_S4-5ixL1i8oMtqDp9gRR-pyVA0YGSmdkHajAsnG0blwWuqC9')">
+        </div>
+        <div class="p-3">
+            <h3 class="font-semibold text-slate-800 dark:text-slate-100 truncate">ເຂົ້າໜົມເຄັກ (Cupcake)</h3>
+            <p class="text-primary font-bold mt-1">15,000 ກີບ</p>
+            <div class="mt-2 flex justify-end">
+                <button onclick="addToCart('Cupcake', 15000)"
+                    class="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">add</span>
+            </div>
+        </div>
+    </div>
+    </div>
+    </div>
+    </main>
+    <!-- Cart Summary Bottom Bar -->
+    <div class="fixed bottom-0 left-0 right-0 p-4 bg-transparent pointer-events-none">
+        <div class="max-w-4xl mx-auto w-full pointer-events-auto">
+            <div class="bg-primary shadow-2xl rounded-2xl p-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-4">
+                    <div class="bg-white/20 p-2.5 rounded-xl relative">
+                        <span class="material-symbols-outlined">shopping_basket</span>
+                        <span
+                            class="absolute -top-1 -right-1 bg-red-500 text-[10px] font-bold px-1.5 py-0.5 rounded-full border-2 border-primary">3</span>
+                    </div>
+                    <div>
+                        <p class="text-white/70 text-xs font-medium"><span id="cart-count">0</span> ລາຍການ</p>
+
+                        <p class="text-lg font-bold">ລວມທັງໝົດ: <span id="cart-total">0</span> ກີບ</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="clearCart()"
+                        class="hidden sm:flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-semibold transition-colors">
+                        <span class="material-symbols-outlined text-[20px]">delete</span>
+                        ລ້າງກະຕ່າ
+                    </button>
+                    <button onclick="printReceipt()"
+                        class="flex items-center gap-2 px-8 py-3 bg-white text-primary hover:bg-slate-100 rounded-xl text-base font-bold transition-all shadow-lg active:scale-95">
+                        Checkout
+                        <span class="material-symbols-outlined">arrow_forward</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Bottom Navigation Bar (Secondary/Mobile) -->
+    <div
+        class="fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-primary/10 px-4 py-2 flex justify-around items-center sm:hidden z-10">
+        <a class="flex flex-col items-center gap-1 text-primary" href="#">
+            <span class="material-symbols-outlined">storefront</span>
+            <span class="text-[10px] font-medium">ຂາຍ</span>
+        </a>
+        <a class="flex flex-col items-center gap-1 text-slate-400" href="#">
+            <span class="material-symbols-outlined">receipt_long</span>
+            <span class="text-[10px] font-medium">ປະຫວັດ</span>
+        </a>
+        <a class="flex flex-col items-center gap-1 text-slate-400" href="#">
+            <span class="material-symbols-outlined">inventory_2</span>
+            <span class="text-[10px] font-medium">ສາງ</span>
+        </a>
+        <a class="flex flex-col items-center gap-1 text-slate-400" href="#">
+            <span class="material-symbols-outlined">settings</span>
+            <span class="text-[10px] font-medium">ຕັ້ງຄ່າ</span>
+            </button>
+
+            <script>
+                // 1. ປະກາດຕົວແປເກັບຂໍ້ມູນ
+                let cart = [];
+
+                async function fetchProducts() {
+                    // 1. ທ່ານຕ້ອງປະກາດຕົວແປ products ໄວ້ກ່ອນແບບນີ້:
+                    const products = [
+                        { item_name: 'Iced Coffee', price: 15000, image_url: 'https://via.placeholder.com/150' },
+                        { item_name: 'Green Tea', price: 12000, image_url: 'https://via.placeholder.com/150' },
+                        { item_name: 'Matcha Latte', price: 25000, image_url: 'https://via.placeholder.com/150' }
+                    ];
+
+                    const grid = document.getElementById('product-grid');
+                    if (!grid) return;
+                    grid.innerHTML = '';
+
+                    // 2. ບາດນີ້ມັນຈະຮູ້ຈັກ products ແລ້ວ ແລະ ຈະບໍ່ Error ບັນທັດ 281
+                    products.forEach(item => {
+                        const card = `
+            <div class="bg-white rounded-lg shadow p-3 flex flex-col items-center">
+                <img src="${item.image_url}" class="w-full h-32 object-cover rounded-md mb-2">
+                <h3 class="text-sm font-bold text-gray-800 text-center">${item.item_name}</h3>
+                <p class="text-blue-600 font-semibold">${item.price.toLocaleString()} ກີບ</p>
+                <button onclick="addToCart('${item.item_name}', ${item.price})" 
+            class="mt-2 bg-primary text-white px-4 py-1 rounded-md hover:bg-opacity-90 active:scale-95 transition-all">
+                    ເພີ່ມອາຫານ
+                </button>
+            </div>
+        `;
+                        grid.innerHTML += card;
+                    });
+                }
+               // 3. ຟັງຊັນເພີ່ມສິນຄ້າເຂົ້າກະຕ່າ 
+// 3. ຟັງຊັນເພີ່ມສິນຄ້າເຂົ້າກະຕ່າ
+function addToCart(name, price) {
+    console.log("ກຳລັງເພີ່ມ:", name, price);
+    
+    // ຊອກຫາວ່າອາຫານນີ້ມີໃນກະຕ່າແລ້ວຫຼືຍັງ
+    const existingItem = cart.find(item => item.name === name);
+
+    if (existingItem) {
+        // ຖ້າມີແລ້ວ ໃຫ້ບວກຈຳນວນເພີ່ມ
+        existingItem.quantity += 1;
+    } else {
+        // ຖ້າຍັງບໍ່ມີ ໃຫ້ເພີ່ມລາຍການໃໝ່ເຂົ້າໄປ
+        cart.push({
+            name: name,
+            price: Number(price),
+            quantity: 1
+        });
+    }
+
+    // ອັບເດດໜ້າ POS (ເອົາໄວ້ບ່ອນນີ້ຖືກຕ້ອງທີ່ສຸດ)
+    updateCartUI(); 
+} 
+// 4. ຟັງຊັນອັບເດດຕົວເລກ ແລະ ລາຄາລວມຢູ່ໜ້າ POS
+function updateCartUI() {
+    let total = 0;
+    cart.forEach(item => {
+        total += item.price * item.quantity;
+    });
+
+    // ອັບເດດລາຄາຢູ່ປຸ່ມ Checkout (ຖ້າທ່ານມີ ID ນີ້)
+    const checkoutTotal = document.getElementById('checkout-total-price');
+    if (checkoutTotal) {
+        checkoutTotal.innerText = total.toLocaleString() + " ກີບ";
+    }
+}
+                function updateCartUI() {
+                    // 1. ດຶງ ID ຈາກ HTML
+                    const cartCountElement = document.getElementById('cart-count');
+                    const totalDisplayElement = document.getElementById('cart-total');
+                    const cartBadge = document.getElementById('cart-badge');
+
+                    let totalItems = 0;
+                    let totalPrice = 0;
+
+                    // 2. ຄິດໄລ່ຜົນລວມ
+                    cart.forEach(item => {
+                        totalItems += item.quantity;
+                        totalPrice += item.price * item.quantity;
+                    });
+
+                    // 3. ສະແດງຜົນອອກໜ້າຈໍ
+                    if (cartCountElement) {
+                        cartCountElement.innerText = totalItems;
+                    }
+                    if (cartBadge) {
+                        cartBadge.innerText = totalItems;
+                    }
+                    if (totalDisplayElement) {
+                        // ສະແດງລາຄາລວມ (ຕື່ມ "ກີບ" ໃສ່ທາງຫຼັງ)
+                        totalDisplayElement.innerText = totalPrice.toLocaleString();
+                    }
+                }
+
+                // 2. ເມື່ອເພີ່ມແລ້ວ ໃຫ້ສັ່ງອັບເດດຕົວເລກຢູ່ໜ້າຈໍທັນທີ
+                updateCartUI();
+
+
+                function updateCartUI() {
+                    // 1. ປະກາດຕົວແປ ແລະ ດຶງ ID ຈາກ HTML (ຕ້ອງມີ 3 ບັນທັດນີ້)
+                    const cartCountElement = document.getElementById('cart-count');
+                    const totalDisplayElement = document.getElementById('cart-total');
+                    const cartBadge = document.getElementById('cart-badge');
+
+                    let totalItems = 0;
+                    let totalPrice = 0;
+
+                    // 2. ຄິດໄລ່ຜົນລວມຈາກກະຕ່າ
+                    cart.forEach(item => {
+                        totalItems += item.quantity;
+                        totalPrice += item.price * item.quantity;
+                    });
+
+                    // 3. ອັບເດດຕົວເລກອອກໜ້າຈໍ (ກວດກາຜ່ານ IF ເພື່ອປ້ອງກັນ Error)
+                    if (cartCountElement) {
+                        cartCountElement.innerText = totalItems;
+                    }
+                    if (cartBadge) {
+                        cartBadge.innerText = totalItems;
+                    }
+                    if (totalDisplayElement) {
+                        totalDisplayElement.innerText = totalPrice.toLocaleString();
+                    }
+                }
+
+                // 5. ຟັງຊັນພິມໃບບິນ
+                function printReceipt() {
+                    const listBody = document.getElementById('print-items-list');
+                    const totalElement = document.getElementById('print-total-price');
+
+                    if (cart.length === 0) {
+                        alert("ບໍ່ມີລາຍການອາຫານໃນກະຕ່າ!");
+                        return;
+                    }
+
+                    listBody.innerHTML = '';
+                    let total = 0;
+
+                    cart.forEach(item => {
+                        const row = `
+                <tr>
+                    <td style="padding: 5px 0;">${item.name}</td>
+                    <td align="center">${item.quantity}</td>
+                    <td align="right">${(item.price * item.quantity).toLocaleString()}</td>
+                </tr>`;
+                        listBody.innerHTML += row;
+                        total += item.price * item.quantity;
+                    });
+
+                    if (totalElement) totalElement.innerText = total.toLocaleString();
+                    window.print();
+                } // ປິດຟັງຊັນ printReceipt (ຖ້າທ່ານຍັງໃຊ້ຟັງຊັນເກົ່າຢູ່)
+
+                function printReceipt() {
+                    if (cart.length === 0) {
+                        alert("ກະລຸນາເລືອກອາຫານກ່ອນ Checkout!");
+                        return;
+                    }
+
+                    const listBody = document.getElementById('print-items-list');
+                    const totalElement = document.getElementById('print-total-price');
+                    const dateElement = document.getElementById('print-date');
+                    const timeElement = document.getElementById('print-time');
+                    const receiptArea = document.getElementById('receipt-print');
+
+                    if (!listBody) {
+                        console.error("ຫາ id='print-items-list' ບໍ່ເຈີໃນ HTML");
+                        return;
+                    }
+
+                    listBody.innerHTML = '';
+                    let total = 0;
+
+                    cart.forEach(item => {
+                        // ກວດເຊັກຊື່ຕົວແປວ່າໃຊ້ name ຫຼື item_name
+                        const itemName = item.name || item.item_name || "ບໍ່ມີຊື່";
+                        const itemPrice = item.price || 0;
+                        const itemQty = item.quantity || 0;
+
+                        const row = `
+            <tr style="border-bottom: 1px dashed #000;">
+                <td style="padding: 5px 0;">${itemName}</td>
+                <td align="center">${itemQty}</td>
+                <td align="right">${(itemPrice * itemQty).toLocaleString()}</td>
+            </tr>`;
+                        listBody.innerHTML += row;
+                        total += itemPrice * itemQty;
+                    });
+
+                    const now = new Date();
+                    if (totalElement) totalElement.innerText = total.toLocaleString();
+                    if (dateElement) dateElement.innerText = now.toLocaleDateString('lo-LA');
+                    if (timeElement) timeElement.innerText = now.toLocaleTimeString('lo-LA');
+
+                    // ສະແດງໃບບິນອອກມາເພື່ອພິມ
+                    if (receiptArea) {
+                        receiptArea.style.display = 'block';
+                        window.print();
+                        receiptArea.style.display = 'none';
+                    }
+                    // 1. ຟັງຊັນເພີ່ມອາຫານ (ຕ້ອງໃຫ້ຊື່ຕົວແປຕົງກັນ)
+                    function addToCart(name, price) {
+                        const existingItem = cart.find(item => item.name === name);
+                        if (existingItem) {
+                            existingItem.quantity += 1;
+                        } else {
+                            // ເກັບເປັນ name, price, quantity
+                            cart.push({ name: name, price: price, quantity: 1 });
+                        }
+                        updateCartUI();
+                    }
+
+                    // 2. ຟັງຊັນພິມໃບບິນ
+                    function printReceipt() {
+                        if (cart.length === 0) {
+                            alert("ກະລຸນາເລືອກອາຫານກ່ອນ Checkout!");
+                            return;
+                        }
+
+                        const listBody = document.getElementById('print-items-list');
+                        const totalElement = document.getElementById('print-total-price');
+                        const receiptArea = document.getElementById('receipt-print');
+
+function printReceipt() {
+    // ໝັ້ນໃຈວ່າ ID 'listBody' ນີ້ມີຢູ່ແທ້ໃນ HTML ສ່ວນຂອງໃບບິນ
+    const listBody = document.getElementById('listBody'); 
+    const totalElement = document.getElementById('print-total');
+    
+    if (!cart || cart.length === 0) {
+        alert("ກະລຸນາເລືອກອາຫານກ່ອນ!");
+        return;
+    }
+
+    if (listBody) {
+        listBody.innerHTML = ''; // ລ້າງຂໍ້ມູນເກົ່າ
+        let total = 0;
+
+        cart.forEach(item => {
+            // ດຶງຊື່: ຖ້າໃນ Console ບອກວ່າ 'name' ກໍໃຊ້ item.name
+          const itemName = item.name || item.title || item.item_name || item.product_name || "ບໍ່ມີຊື່";
+            const itemPrice = Number(item.price) || 0;
+            const itemQty = Number(item.quantity) || 1;
+
+   const row = `
+            <tr style="border-bottom: 1px dashed #000;">
+                <td style="text-align: left; padding: 5px 0;">${itemName}</td>
+                <td style="text-align: center;">${itemQty}</td>
+                <td style="text-align: right;">${(itemPrice * itemQty).toLocaleString()}</td>
+            </tr>`;
+            listBody.innerHTML += row;
+            total += (itemPrice * itemQty);
+        });
+
+        if (totalElement) {
+            totalElement.innerText = total.toLocaleString() + " ກີບ";
+        }
+    }
+    
+    // ສັ່ງພິມ
+    window.print();
+}
+    }
+                            if (listBody) {
+    listBody.innerHTML = '';
+    let total = 0;
+    
+    // ເພີ່ມບັນທັດນີ້ເພື່ອເຊັກຂໍ້ມູນໃນ Console
+    console.log("ຂໍ້ມູນໃນກະຕ່າທັງໝົດ:", cart); 
+
+    cart.forEach(item => {
+    // 1. ກວດເຊັກຊື່ໃຫ້ຖືກ (ຖ້າໃນ Object ໃຊ້ name ກໍຕ້ອງໃສ່ item.name)
+    const itemName = item.name || item.title || "ບໍ່ມີຊື່";
+    const itemPrice = Number(item.price) || 0;
+    const itemQty = Number(item.quantity) || 1;
+
+    // 2. ສ້າງແຖວ HTML (ບ່ອນນີ້ສຳຄັນທີ່ສຸດ!)
+    const row = `
+        <tr style="border-bottom: 1px dashed #000;">
+            <td style="padding: 5px 0; text-align: left;">${itemName}</td>
+            <td style="text-align: center;">${itemQty}</td>
+            <td style="text-align: right;">${(itemPrice * itemQty).toLocaleString()} ກີບ</td>
+        </tr>`;
+
+    // 3. ເອົາແຖວທີ່ສ້າງແລ້ວ ໄປຍັດໃສ່ໃນ Table Body
+    listBody.innerHTML += row; 
+    
+    // 4. ບວກເລກລາຄາລວມ
+    total += (itemPrice * itemQty);
+});
+}
+} 
+                
+</script> 
+    
+</a> </div> </body>
+</html>
